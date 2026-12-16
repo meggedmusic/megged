@@ -185,6 +185,8 @@ form > .q:first-child::before { display: none; }
 
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .row label { display: block; font-size: 14px; color: var(--ink-soft); margin-bottom: 4px; }
+.email-field { margin-top: 18px; }
+.email-field label { display: block; font-size: 14px; color: var(--ink-soft); margin-bottom: 4px; }
 
 input[type="text"], input[type="email"], input[type="date"], input[type="tel"], input[type="url"], textarea {
   width: 100%;

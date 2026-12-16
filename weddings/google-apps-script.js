@@ -5,7 +5,19 @@
  * Feedback form: sheet "תשובות" (one row per couple) and "סיכום" (averages and counts).
  * Landing page: sheet "פניות" (leave details / meeting) and "שאלון מתחתנים".
  * A new "פניות" row also sends an email to NOTIFY_EMAIL (or to the sheet owner if it is empty).
+ * A feedback with an email address gets an automatic thank-you email (THANK_YOU_* below).
  */
+
+// Thank-you email sent to couples who leave their email in the feedback form
+var THANK_YOU_SUBJECT = "תודה רבה על המשוב!";
+var THANK_YOU_LINES = [
+  "תודה רבה שמילאתם את המשוב, אנחנו מעריכים את זה מאוד!",
+  "הפידבק שלכם יעזור לנו מאוד להשתפר בעתיד ולתת את השירות הטוב ביותר לזוגות הבאים :)",
+  "",
+  "אוהבים",
+  "נועה ויואב",
+];
+var THANK_YOU_FROM_NAME = "Katnoa & Megged";
 
 // Where new meeting requests are emailed
 var NOTIFY_EMAIL = "";
@@ -31,6 +43,7 @@ var COLUMNS = [
   ["recommend_details", "9. פירוט"],
   ["more", "10. המלצה לפרסום"],
   ["share", "אישור שיתוף"],
+  ["email", "אימייל"],
 ];
 
 var CONTACT_COLUMNS = [
@@ -90,6 +103,7 @@ function doPost(e) {
       if (RATINGS.indexOf(c[0]) !== -1 && v) return Number(v);
       return v;
     }));
+    thankYou_(p.email);
     return ContentService.createTextOutput("ok");
   } finally {
     lock.releaseLock();
@@ -151,6 +165,23 @@ function notify_(p) {
   } catch (err) {}
 }
 
+// Thank-you email to the couple. At most one per address every 6 hours, so the form can't be used to spam someone.
+function thankYou_(email) {
+  try {
+    email = String(email || "").trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return;
+    var cache = CacheService.getScriptCache();
+    var key = "thanks:" + email.toLowerCase();
+    if (cache.get(key)) return;
+    cache.put(key, "1", 21600);
+    var html = "<div dir=\"rtl\" style=\"font-family:Arial,sans-serif;font-size:16px;line-height:1.7;color:#3b2f25\">" +
+      THANK_YOU_LINES.map(function (l) { return l ? "<div>" + l + "</div>" : "<div>&nbsp;</div>"; }).join("") + "</div>";
+    var options = { htmlBody: html, name: THANK_YOU_FROM_NAME };
+    if (NOTIFY_EMAIL) options.replyTo = NOTIFY_EMAIL;
+    MailApp.sendEmail(email, THANK_YOU_SUBJECT, THANK_YOU_LINES.join("\n"), options);
+  } catch (err) {}
+}
+
 function responsesSheet_() {
   var ss = SpreadsheetApp.getActive();
   var sheet = ss.getSheetByName("תשובות");
@@ -161,6 +192,12 @@ function responsesSheet_() {
     sheet.setFrozenRows(1);
     sheet.getRange(1, 1, 1, COLUMNS.length).setFontWeight("bold").setBackground("#eef0e6");
     sheet.setColumnWidths(1, COLUMNS.length, 170);
+  } else if (sheet.getLastColumn() < COLUMNS.length) {
+    // A column was added to COLUMNS: add its heading to the existing sheet
+    var from = sheet.getLastColumn() + 1;
+    var heads = COLUMNS.slice(from - 1).map(function (c) { return c[1]; });
+    sheet.getRange(1, from, 1, heads.length).setValues([heads]).setFontWeight("bold").setBackground("#eef0e6");
+    sheet.setColumnWidths(from, heads.length, 170);
   }
   return sheet;
 }
